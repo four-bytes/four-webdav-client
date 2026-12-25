@@ -647,7 +647,8 @@ class WebDavClient implements WebDavClientInterface
     {
         $decoded = urldecode($href);
 
-        $basePath = parse_url($this->baseUrl, PHP_URL_PATH) ?? '';
+        // Decoded like the href: the base URL may carry an encoded user id (max%40x.de, jo%20doe, 50%25)
+        $basePath = urldecode(parse_url($this->baseUrl, PHP_URL_PATH) ?? '');
         $basePath = rtrim($basePath, '/');
 
         if ($basePath !== '' && str_starts_with($decoded, $basePath)) {

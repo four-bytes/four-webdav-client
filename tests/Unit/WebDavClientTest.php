@@ -401,4 +401,38 @@ class WebDavClientTest extends TestCase
         $this->assertStringContainsString('%C3%A4', $uri);
         $this->assertStringNotContainsString(' ', $uri);
     }
+
+    /** @return iterable<string, array{string, string}> user id, the form the server puts into href */
+    public static function encodedUserIds(): iterable
+    {
+        foreach (['max@x.de', 'jo doe', '50%', 'a+b'] as $user) {
+            yield $user . ' fully encoded' => [$user, rawurlencode($user)];
+        }
+        yield 'max@x.de with a literal @, as sabre/dav sends it' => ['max@x.de', 'max@x.de'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('encodedUserIds')]
+    public function testListDirectoryReturnsRelativePathsForEncodedBaseUrl(string $user, string $inHref): void
+    {
+        $client = new WebDavClient(
+            'https://nextcloud.example.com/remote.php/dav/files/' . rawurlencode($user),
+            $user,
+            'password',
+            $this->mockHttpClient,
+            $this->psr17Factory,
+            $this->psr17Factory,
+        );
+        $root = '/remote.php/dav/files/' . $inHref . '/';
+        $xml = '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">';
+        foreach ([$root, $root . 'Docs/', $root . 'Docs/a%20b.txt'] as $href) {
+            $xml .= '<d:response><d:href>' . $href . '</d:href><d:propstat><d:prop><d:resourcetype>'
+                . (str_ends_with($href, '/') ? '<d:collection/>' : '')
+                . '</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>';
+        }
+        $this->mockHttpClient->addResponse(new Response(207, [], $xml . '</d:multistatus>'));
+
+        $paths = array_map(static fn ($item) => $item->path, $client->listDirectory('/'));
+
+        self::assertSame(['/Docs', '/Docs/a b.txt'], $paths);
+    }
 }
