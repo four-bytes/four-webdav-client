@@ -1,3 +1,8 @@
+## [3.0.2] - 2026-12-25
+
+### Fixed
+- Listings return relative paths again when the base URL contains encoded characters (user ids with `@`, space, `%`) (#9)
+
 ## [3.0.1] - 2026-11-14
 
 ### Changed
